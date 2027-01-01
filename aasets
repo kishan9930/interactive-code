@@ -1,1 +1,14 @@
-assets/.gitkeep
+const ASSETS = {
+  fieldHorizon: "images_4.png",
+  rowStrip:     "images_3.png",
+  flowerTall:   "images_2.png",
+  flowerAngle:  "download.png",
+  cornerCluster:"images_1.png",
+  butterflies: [
+    { src: "butterfly.png",  sideView: true  },
+    { src: "butterfly1.png", sideView: false },
+    { src: "butterfly3.png", sideView: false },
+    { src: "butterfly4.png", sideView: false }
+  ],
+  defaultSong:  "TeraNaam.mp3"
+};
