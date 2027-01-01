@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Solis — Interactive Sunflower Farm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Great+Vibes&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0d0b1a;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color: #fff;
+  }
+  canvas#scene {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    display: block; cursor: grab;
+  }
+  canvas#scene:active { cursor: grabbing; }
+
+  /* Top Editorial Header */
+  .top-bar {
+    position: fixed; top: 20px; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 28px; pointer-events: none; z-index: 20;
+    transition: opacity 0.4s ease;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 26px; font-weight: 400; letter-spacing: 0.04em;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.35);
+  }
+  .brand-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #ffd659; box-shadow: 0 0 12px #ffd659;
+  }
+  .clock-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 14px; border-radius: 999px;
+    background: rgba(15, 12, 28, 0.34);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.16);
+    font-size: 13px; letter-spacing: 0.06em;
+  }
+  .status-pill {
+    pointer-events: auto;
+    padding: 7px 14px; border-radius: 999px;
+    background: rgba(15, 12, 28, 0.38);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.16);
+    font-size: 12px; color: rgba(255,255,255,0.9);
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  /* Left Vertical Time Slider (Everbloom style) */
+  .time-rail {
+    position: fixed; left: 22px; top: 50%; transform: translateY(-50%);
+    width: 44px; padding: 14px 0; border-radius: 999px;
+    background: rgba(18, 15, 30, 0.36);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.18);
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    z-index: 25; transition: opacity 0.4s ease;
+  }
+  .time-rail span { font-size: 15px; opacity: 0.9; }
+  .slider-wrap {
+    position: relative; width: 28px; height: 180px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  input#timeSlider {
+    -webkit-appearance: none; appearance: none;
+    width: 170px; height: 4px;
+    transform: rotate(-90deg);
+    background: linear-gradient(90deg, #5d53a8 0%, #f2708a 50%, #ffd966 100%);
+    border-radius: 999px; outline: none; cursor: pointer;
+  }
+  input#timeSlider::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 15px; height: 15px; border-radius: 50%;
+    background: #fff; box-shadow: 0 0 12px rgba(255,230,150,0.95);
+    border: 2px solid #ffe07d;
+  }
+
+  /* Bottom Emote & Control Dock */
+  .dock {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+    padding: 8px 12px; border-radius: 999px;
+    background: rgba(16, 14, 28, 0.46);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.16);
+    z-index: 25; transition: opacity 0.4s ease, transform 0.4s ease;
+    max-width: 96vw; overflow-x: auto;
+  }
+  .dock-btn {
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.08);
+    color: #fff; border-radius: 999px;
+    padding: 7px 12px; font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    transition: background 0.2s, transform 0.15s, border-color 0.2s;
+  }
+  .dock-btn:hover { background: rgba(255,255,255,0.2); transform: translateY(-1px); }
+  .dock-btn.active {
+    background: rgba(255, 210, 80, 0.28);
+    border-color: rgba(255, 224, 120, 0.75);
+    color: #fff8d6;
+  }
+  .dock-sep {
+    width: 1px; height: 22px; background: rgba(255,255,255,0.18); flex-shrink: 0;
+  }
+
+  /* Webcam Preview PIP */
+  .cam-pip {
+    position: fixed; right: 20px; bottom: 82px;
+    width: 176px; height: 132px; border-radius: 14px; overflow: hidden;
+    background: rgba(10, 10, 18, 0.75);
+    border: 1px solid rgba(255,255,255,0.22);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    display: none; z-index: 24;
+  }
+  .cam-pip.visible { display: block; }
+  .cam-pip video {
+    width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1);
+  }
+  .cam-badge {
+    position: absolute; bottom: 6px; left: 8px; right: 8px;
+    font-size: 11px; text-align: center;
+    padding: 3px 6px; border-radius: 8px;
+    background: rgba(0,0,0,0.58); color: #ffe79a;
+  }
+
+  /* Gesture Toast */
+  .toast {
+    position: fixed; top: 74px; left: 50%; transform: translateX(-50%) translateY(-8px);
+    padding: 8px 18px; border-radius: 999px;
+    background: rgba(16, 14, 28, 0.62);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.2);
+    font-size: 13px; letter-spacing: 0.03em;
+    opacity: 0; pointer-events: none; z-index: 30;
+    transition: opacity 0.3s, transform 0.3s;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Click-a-Flower Frosted Card */
+  .flower-modal {
+    position: fixed; inset: 0; z-index: 40;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(8, 6, 16, 0.52);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    padding: 20px;
+  }
+  .flower-modal.open { display: flex; }
+  .flower-card {
+    max-width: 390px; width: 100%; border-radius: 22px;
+    padding: 28px 26px; text-align: center;
+    background: rgba(25, 20, 42, 0.68);
+    border: 1px solid rgba(255, 232, 160, 0.28);
+    box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+  }
+  .flower-card img {
+    height: 120px; object-fit: contain; margin-bottom: 14px;
+    filter: drop-shadow(0 8px 18px rgba(0,0,0,0.45));
+  }
+  .flower-card h3 {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 26px; font-weight: 600; color: #ffe58f; margin-bottom: 8px;
+  }
+  .flower-card p {
+    font-size: 14px; line-height: 1.6; color: rgba(255,255,255,0.88);
+    margin-bottom: 18px;
+  }
+  .close-card {
+    padding: 8px 20px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.12); color: #fff; cursor: pointer; font-size: 13px;
+  }
+
+  /* Sky Text Modal */
+  .text-modal {
+    position: fixed; inset: 0; z-index: 45;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(8, 6, 16, 0.55); backdrop-filter: blur(8px);
+  }
+  .text-modal.open { display: flex; }
+  .text-box {
+    width: 340px; padding: 22px; border-radius: 18px;
+    background: rgba(20, 18, 36, 0.9);
+    border: 1px solid rgba(255,255,255,0.2);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .text-box input {
+    padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.08); color: #fff; font-size: 15px; outline: none;
+  }
+  .text-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* Hide UI mode for clean recording */
+  body.ui-hidden .top-bar,
+  body.ui-hidden .time-rail,
+  body.ui-hidden .dock,
+  body.ui-hidden .cam-pip {
+    opacity: 0 !important; pointer-events: none !important;
+  }
+  .unhide-hint {
+    position: fixed; bottom: 10px; right: 14px; z-index: 35;
+    font-size: 11px; color: rgba(255,255,255,0.45);
+    display: none; cursor: pointer;
+  }
+  body.ui-hidden .unhide-hint { display: block; }
+</style>
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+
+<div class="top-bar">
+  <div class="brand"><span class="brand-dot"></span>Solis</div>
+  <div class="clock-pill"><span id="clockText">17:45</span><span id="clockIcon">☀️</span></div>
+  <div class="status-pill" id="assetStatus">Loading meadow...</div>
+</div>
+
+<div class="time-rail" title="Time of Day">
+  <span>☀️</span>
+  <div class="slider-wrap">
+    <input id="timeSlider" type="range" min="0" max="1000" value="720" />
+  </div>
+  <span>🌙</span>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="cam-pip" id="camPip">
+  <video id="webcam" autoplay playsinline muted></video>
+  <div class="cam-badge" id="camBadge">Camera Ready</div>
+</div>
+
+<div class="dock">
+  <button class="dock-btn" id="btnCam">📷 Camera</button>
+  <div class="dock-sep"></div>
+  <button class="dock-btn" id="btnKiss" title="Flying Kiss (K)">😘 Kiss</button>
+  <button class="dock-btn" id="btnWind" title="Wind Wave (W)">👋 Wind</button>
+  <button class="dock-btn" id="btnNight" title="Starry Night (N)">✊ Night</button>
+  <button class="dock-btn" id="btnButterflies" title="Release Butterflies (B)">✌️ Butterflies</button>
+  <button class="dock-btn" id="btnSkyMsg" title="Starry Sky Message (M)">🫶 Sky Text</button>
+  <div class="dock-sep"></div>
+  <button class="dock-btn" id="btnEditText">✏️ Edit Text</button>
+  <button class="dock-btn" id="btnMusic">🎵 Music</button>
+  <input type="file" id="musicInput" accept="audio/*" style="display:none" />
+  <button class="dock-btn" id="btnHide" title="Hide UI (H)">👁️ Hide</button>
+</div>
+
+<div class="unhide-hint" id="unhideHint">Press H or click here to show UI</div>
+
+<!-- Click-a-Flower Modal -->
+<div class="flower-modal" id="flowerModal">
+  <div class="flower-card">
+    <img id="cardImg" src="assets/images_2.png" alt="Sunflower" />
+    <h3 id="cardTitle">Helianthus Annuus</h3>
+    <p id="cardNote">Even on cloudy days, sunflowers turn toward the warmth they remember.</p>
+    <button class="close-card" id="closeCard">Close</button>
+  </div>
+</div>
+
+<!-- Edit Sky Text Modal -->
+<div class="text-modal" id="textModal">
+  <div class="text-box">
+    <div style="font-size:14px; color:#ffe58f;">Starry Sky Message</div>
+    <input type="text" id="skyInput" maxlength="28" value="for you" />
+    <div class="text-actions">
+      <button class="dock-btn" id="cancelText">Cancel</button>
+      <button class="dock-btn active" id="saveText">Apply</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =========================================================================
+// 1. ASSET CONFIGURATION (Matches your extracted sunflower_assets_png.zip)
+// =========================================================================
+const ASSETS = {
+  fieldHorizon: "assets/images_4.png",
+  rowStrip:     "assets/images_3.png",
+  flowerTall:   "assets/images_2.png",
+  flowerAngle:  "assets/download.png",
+  cornerCluster:"assets/images_1.png",
+  butterflies: [
+    { src: "assets/butterfly.png",  sideView: true  },
+    { src: "assets/butterfly1.png", sideView: false },
+    { src: "assets/butterfly3.png", sideView: false },
+    { src: "assets/butterfly4.png", sideView: false }
+  ],
+  defaultSong:  "assets/song.mp3"
+};
+
+let SKY_MESSAGE = "for you";
+
+const FLOWER_NOTES = [
+  { title: "Golden Hour", note: "You are the sun this whole field turns toward." },
+  { title: "Heliotropism", note: "Every bloom follows the light without ever asking why." },
+  { title: "Quiet Warmth", note: "Some people feel like late afternoon sunlight in summer." },
+  { title: "Under the Stars", note: "Even after sunset, the field waits for your morning." },
+  { title: "For You", note: "A thousand sunflowers, and every single one faces you." }
+];
+
+// =========================================================================
+// 2. CANVAS & GLOBAL STATE
+// =========================================================================
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d", { alpha: false });
+let W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+const state = {
+  // Sun position in normalized screen coordinates (0..1)
+  sunX: 0.68,
+  sunY: 0.24,
+  targetSunX: 0.68,
+  targetSunY: 0.24,
+  // 1.0 = bright golden afternoon, 0.55 = coral sunset, 0.0 = starry midnight
+  daylight: 0.72,
+  targetDaylight: 0.72,
+  // Heliotropic field lean (-1 left .. +1 right) and pitch
+  fieldLean: 0.35,
+  fieldPitch: 0.2,
+  // Wind wave
+  windStrength: 0,
+  windWaveX: -0.3,
+  windActive: false,
+  // Starry message constellation
+  showSkyMsg: false,
+  skyMsgAlpha: 0,
+  // Dragging
+  dragging: false,
+  dragMoved: false,
+  downX: 0, downY: 0,
+  // Time
+  t: 0
+};
+
+const loadedImages = {
+  fieldHorizon: null,
+  rowStrip: null,
+  flowerTall: null,
+  flowerAngle: null,
+  cornerCluster: null,
+  butterflies: []
+};
+
+// =========================================================================
+// 3. LOAD LOCAL PNG ASSETS
+// =========================================================================
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function initAssets() {
+  const statusEl = document.getElementById("assetStatus");
+  const [horizon, row, tall, angle, cluster, ...bImgs] = await Promise.all([
+    loadImage(ASSETS.fieldHorizon),
+    loadImage(ASSETS.rowStrip),
+    loadImage(ASSETS.flowerTall),
+    loadImage(ASSETS.flowerAngle),
+    loadImage(ASSETS.cornerCluster),
+    ...ASSETS.butterflies.map(b => loadImage(b.src))
+  ]);
+
+  loadedImages.fieldHorizon = horizon;
+  loadedImages.rowStrip = row;
+  loadedImages.flowerTall = tall;
+  loadedImages.flowerAngle = angle;
+  loadedImages.cornerCluster = cluster;
+  loadedImages.butterflies = bImgs.map((img, i) => ({
+    img,
+    sideView: ASSETS.butterflies[i].sideView
+  })).filter(b => b.img !== null);
+
+  const count = [horizon, row, tall, angle, cluster, ...bImgs].filter(Boolean).length;
+  if (count === 0) {
+    statusEl.textContent = "Put PNGs in assets/ folder";
+  } else {
+    statusEl.textContent = `${count}/9 PNGs loaded`;
+    setTimeout(() => { statusEl.style.opacity = "0.65"; }, 2500);
+  }
+  buildMeadow();
+  spawnInitialButterflies();
+}
+
+// =========================================================================
+// 4. MEADOW ENTITIES (Grounded, Layered Depth, Zero Auto-Scroll)
+// =========================================================================
+let sunflowers = [];
+let stars = [];
+let fireflies = [];
+let butterflies = [];
+let hearts = [];
+let petals = [];
+let skyPoints = [];
+
+function resize() {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(W * DPR);
+  canvas.height = Math.floor(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  buildStars();
+  buildMeadow();
+  buildSkyMessagePoints(SKY_MESSAGE);
+}
+
+function buildStars() {
+  stars = [];
+  const count = Math.min(260, Math.floor((W * H) / 4800));
+  for (let i = 0; i < count; i++) {
+    stars.push({
+      x: Math.random() * W,
+      y: Math.random() * H * 0.62,
+      r: Math.random() < 0.14 ? 2.2 + Math.random() * 1.4 : 0.7 + Math.random() * 1.2,
+      diamond: Math.random() < 0.16,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.8 + Math.random() * 2.2
+    });
+  }
+  fireflies = [];
+  for (let i = 0; i < 42; i++) {
+    fireflies.push({
+      x: Math.random() * W,
+      y: H * (0.48 + Math.random() * 0.48),
+      vx: (Math.random() - 0.5) * 18,
+      vy: (Math.random() - 0.5) * 10,
+      phase: Math.random() * Math.PI * 2,
+      r: 2 + Math.random() * 2.6
+    });
+  }
+}
+
+function buildMeadow() {
+  sunflowers = [];
+  // 5 dense overlapping depth bands from distant ridge to foreground
+  const bands = [
+    { count: Math.max(32, Math.floor(W / 32)), yMin: 0.56, yMax: 0.64, scaleMin: 0.15, scaleMax: 0.22, depth: 0.15 },
+    { count: Math.max(28, Math.floor(W / 38)), yMin: 0.64, yMax: 0.73, scaleMin: 0.23, scaleMax: 0.34, depth: 0.35 },
+    { count: Math.max(24, Math.floor(W / 46)), yMin: 0.73, yMax: 0.84, scaleMin: 0.36, scaleMax: 0.52, depth: 0.62 },
+    { count: Math.max(16, Math.floor(W / 72)), yMin: 0.84, yMax: 0.96, scaleMin: 0.54, scaleMax: 0.76, depth: 0.85 },
+    { count: Math.max(11, Math.floor(W / 115)), yMin: 0.94, yMax: 1.07, scaleMin: 0.74, scaleMax: 1.04, depth: 1.00 }
+  ];
+
+  bands.forEach((b) => {
+    for (let i = 0; i < b.count; i++) {
+      const spread = (i + 0.05 + Math.random() * 0.9) / b.count;
+      const useAngle = Math.random() < 0.44;
+      sunflowers.push({
+        x: spread * W + (Math.random() - 0.5) * 24,
+        baseY: H * (b.yMin + Math.random() * (b.yMax - b.yMin)),
+        scale: b.scaleMin + Math.random() * (b.scaleMax - b.scaleMin),
+        depth: b.depth,
+        type: useAngle ? "angle" : "tall",
+        flip: Math.random() < 0.5 ? -1 : 1,
+        phase: Math.random() * Math.PI * 2,
+        swayAmp: 0.018 + Math.random() * 0.02,
+        naturalTilt: (Math.random() - 0.5) * 0.14,
+        currentLean: 0,
+        noteIdx: Math.floor(Math.random() * FLOWER_NOTES.length)
+      });
+    }
+  });
+  sunflowers.sort((a, b) => a.baseY - b.baseY);
+}
+
+// =========================================================================
+// 5. STARRY SKY CALLIGRAPHY + DOTTED HEARTS
+// =========================================================================
+function buildSkyMessagePoints(text) {
+  skyPoints = [];
+  const off = document.createElement("canvas");
+  const ow = Math.min(900, Math.max(460, Math.floor(W * 0.72)));
+  const oh = 240;
+  off.width = ow; off.height = oh;
+  const octx = off.getContext("2d");
+
+  octx.clearRect(0, 0, ow, oh);
+  octx.fillStyle = "#ffffff";
+  octx.textAlign = "center";
+  octx.textBaseline = "middle";
+  const fontSize = Math.min(126, Math.max(64, Math.floor(ow / Math.max(5, text.length * 0.72))));
+  octx.font = `400 ${fontSize}px 'Great Vibes', 'Cormorant Garamond', cursive`;
+  octx.fillText(text, ow / 2, oh / 2 + 6);
+
+  const imgData = octx.getImageData(0, 0, ow, oh).data;
+  const step = 4;
+  const offsetX = (W - ow) / 2;
+  const offsetY = H * 0.11;
+
+  for (let y = 0; y < oh; y += step) {
+    for (let x = 0; x < ow; x += step) {
+      if (imgData[(y * ow + x) * 4 + 3] > 120) {
+        skyPoints.push({
+          tx: offsetX + x + (Math.random() - 0.5) * 2.5,
+          ty: offsetY + y + (Math.random() - 0.5) * 2.5,
+          x: Math.random() * W,
+          y: Math.random() * H * 0.45,
+          r: 0.9 + Math.random() * 1.5,
+          phase: Math.random() * Math.PI * 2,
+          tint: Math.random() < 0.35 ? "#ffd4eb" : "#ffffff"
+        });
+      }
+    }
+  }
+
+  // Add 6 dotted-star hearts floating around the cursive message
+  const heartCenters = [
+    { cx: W * 0.24, cy: H * 0.16, s: 1.5 },
+    { cx: W * 0.76, cy: H * 0.15, s: 1.7 },
+    { cx: W * 0.31, cy: H * 0.34, s: 1.2 },
+    { cx: W * 0.69, cy: H * 0.33, s: 1.3 },
+    { cx: W * 0.18, cy: H * 0.28, s: 1.1 },
+    { cx: W * 0.82, cy: H * 0.27, s: 1.2 }
+  ];
+  heartCenters.forEach((hc) => {
+    for (let a = 0; a < Math.PI * 2; a += 0.28) {
+      const hx = 16 * Math.pow(Math.sin(a), 3) * hc.s;
+      const hy = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * hc.s;
+      skyPoints.push({
+        tx: hc.cx + hx,
+        ty: hc.cy + hy,
+        x: Math.random() * W,
+        y: Math.random() * H * 0.45,
+        r: 1.1 + Math.random() * 1.1,
+        phase: Math.random() * Math.PI * 2,
+        tint: "#ffb8dc"
+      });
+    }
+  });
+}
+
+// =========================================================================
+// 6. BUTTERFLIES (4 Distinct Species, Independent Flight + Perching)
+// =========================================================================
+function createButterfly(startX, startY) {
+  const count = Math.max(1, loadedImages.butterflies.length);
+  const variant = Math.floor(Math.random() * count);
+  return {
+    variant,
+    x: startX !== undefined ? startX : Math.random() * W,
+    y: startY !== undefined ? startY : H * (0.28 + Math.random() * 0.45),
+    vx: (Math.random() < 0.5 ? -1 : 1) * (35 + Math.random() * 45),
+    vy: (Math.random() - 0.5) * 26,
+    size: 32 + Math.random() * 24,
+    flapSpeed: 8 + Math.random() * 6,
+    flapPhase: Math.random() * Math.PI * 2,
+    wanderPhase: Math.random() * Math.PI * 2,
+    wanderFreq: 0.7 + Math.random() * 1.1,
+    mode: "fly", // "fly" | "seek" | "perch"
+    perchTimer: 2 + Math.random() * 5,
+    perchTarget: null
+  };
+}
+
+function spawnInitialButterflies() {
+  butterflies = [];
+  for (let i = 0; i < 16; i++) butterflies.push(createButterfly());
+}
+
+function releaseButterflies(n = 22) {
+  for (let i = 0; i < n; i++) {
+    butterflies.push(createButterfly(W * (0.12 + Math.random() * 0.76), H * (0.58 + Math.random() * 0.30)));
+  }
+  if (butterflies.length > 75) butterflies.splice(0, butterflies.length - 75);
+  showToast(`✌️ +${n} Butterflies released`);
+}
+
+// =========================================================================
+// 7. FLYING KISS HEARTS & WIND PETALS
+// =========================================================================
+function triggerFlyingKiss(originX = W * 0.5, originY = H * 0.58) {
+  const palette = ["#ff4d7d", "#ff7aa2", "#ff2e63", "#ff9ebb", "#ffd166"];
+  for (let i = 0; i < 36; i++) {
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.7;
+    const speed = 75 + Math.random() * 165;
+    hearts.push({
+      x: originX + (Math.random() - 0.5) * 60,
+      y: originY + (Math.random() - 0.5) * 40,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 35,
+      size: 10 + Math.random() * 16,
+      rot: (Math.random() - 0.5) * 0.6,
+      vrot: (Math.random() - 0.5) * 1.8,
+      wobble: Math.random() * Math.PI * 2,
+      life: 1.0,
+      decay: 0.22 + Math.random() * 0.2,
+      color: palette[Math.floor(Math.random() * palette.length)]
+    });
+  }
+  showToast("😘 Flying Kiss!");
+}
+
+function triggerWindWave() {
+  state.windActive = true;
+  state.windWaveX = -0.25;
+  state.windStrength = 1.0;
+  for (let i = 0; i < 28; i++) {
+    petals.push({
+      x: Math.random() * W * 0.4,
+      y: H * (0.55 + Math.random() * 0.4),
+      vx: 140 + Math.random() * 150,
+      vy: -35 - Math.random() * 60,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 5,
+      size: 6 + Math.random() * 8,
+      life: 1.0
+    });
+  }
+  showToast("👋 Breeze sweeping across the farm");
+}
+
+// =========================================================================
+// 8. SKY & LIGHTING HELPERS
+// =========================================================================
+function lerp(a, b, t) { return a + (b - a) * t; }
+function clamp(v, mn, mx) { return Math.max(mn, Math.min(mx, v)); }
+function mixRGB(c1, c2, t) {
+  return `rgb(${Math.round(lerp(c1[0], c2[0], t))},${Math.round(lerp(c1[1], c2[1], t))},${Math.round(lerp(c1[2], c2[2], t))})`;
+}
+
+function drawSky(dt) {
+  const d = state.daylight; // 0 = midnight, 0.5 = coral sunset, 1 = golden day
+  let topCol, midCol, botCol;
+
+  if (d >= 0.5) {
+    const k = (d - 0.5) * 2; // 0 sunset -> 1 day
+    topCol = mixRGB([165, 58, 128], [46, 134, 214], k);
+    midCol = mixRGB([242, 92, 118], [134, 198, 240], k);
+    botCol = mixRGB([255, 168, 102], [252, 232, 186], k);
+  } else {
+    const k = d * 2; // 0 midnight -> 1 sunset
+    topCol = mixRGB([16, 15, 42], [165, 58, 128], k);
+    midCol = mixRGB([36, 30, 74], [242, 92, 118], k);
+    botCol = mixRGB([62, 46, 98], [255, 168, 102], k);
+  }
+
+  const grad = ctx.createLinearGradient(0, 0, 0, H * 0.68);
+  grad.addColorStop(0, topCol);
+  grad.addColorStop(0.58, midCol);
+  grad.addColorStop(1, botCol);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars (visible below daylight 0.62)
+  const starVis = clamp((0.62 - d) / 0.48, 0, 1);
+  if (starVis > 0.01) {
+    ctx.save();
+    for (const s of stars) {
+      const tw = 0.55 + 0.45 * Math.sin(state.t * s.speed + s.phase);
+      ctx.globalAlpha = starVis * tw;
+      ctx.fillStyle = "#ffffff";
+      if (s.diamond) {
+        const sz = s.r * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y - sz);
+        ctx.lineTo(s.x + sz * 0.28, s.y - sz * 0.28);
+        ctx.lineTo(s.x + sz, s.y);
+        ctx.lineTo(s.x + sz * 0.28, s.y + sz * 0.28);
+        ctx.lineTo(s.x, s.y + sz);
+        ctx.lineTo(s.x - sz * 0.28, s.y + sz * 0.28);
+        ctx.lineTo(s.x - sz, s.y);
+        ctx.lineTo(s.x - sz * 0.28, s.y - sz * 0.28);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Sun (visible above daylight 0.28)
+  const sunVis = clamp((d - 0.22) / 0.35, 0, 1);
+  const sx = state.sunX * W;
+  const sy = lerp(H * 0.64, H * 0.14, clamp(state.sunY <= 0.6 ? 1 - state.sunY / 0.6 : 0, 0, 1));
+  if (sunVis > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = sunVis;
+    const halo = ctx.createRadialGradient(sx, sy, 8, sx, sy, 150);
+    halo.addColorStop(0, "rgba(255, 250, 215, 0.98)");
+    halo.addColorStop(0.22, "rgba(255, 224, 130, 0.62)");
+    halo.addColorStop(0.55, "rgba(255, 165, 90, 0.22)");
+    halo.addColorStop(1, "rgba(255, 140, 80, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 150, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#fffbe6";
+    ctx.beginPath();
+    ctx.arc(sx, sy, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Full Moon (visible below daylight 0.45)
+  const moonVis = clamp((0.46 - d) / 0.34, 0, 1);
+  if (moonVis > 0.01) {
+    const mx = W * 0.82;
+    const my = H * 0.18;
+    ctx.save();
+    ctx.globalAlpha = moonVis;
+    const mGlow = ctx.createRadialGradient(mx, my, 12, mx, my, 110);
+    mGlow.addColorStop(0, "rgba(245, 248, 255, 0.95)");
+    mGlow.addColorStop(0.28, "rgba(205, 215, 255, 0.42)");
+    mGlow.addColorStop(1, "rgba(180, 195, 255, 0)");
+    ctx.fillStyle = mGlow;
+    ctx.beginPath();
+    ctx.arc(mx, my, 110, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#f4f6ff";
+    ctx.beginPath();
+    ctx.arc(mx, my, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Starry Sky Calligraphy ("for you" + dotted hearts) stays visible once toggled on
+  const targetAlpha = state.showSkyMsg ? 1 : 0;
+  state.skyMsgAlpha = lerp(state.skyMsgAlpha, targetAlpha, Math.min(1, dt * 2.5));
+  if (state.skyMsgAlpha > 0.01) {
+    ctx.save();
+    for (const p of skyPoints) {
+      p.x = lerp(p.x, p.tx, Math.min(1, dt * 3.8));
+      p.y = lerp(p.y, p.ty, Math.min(1, dt * 3.8));
+      const tw = 0.65 + 0.35 * Math.sin(state.t * 2.6 + p.phase);
+      ctx.globalAlpha = state.skyMsgAlpha * tw;
+      ctx.fillStyle = p.tint;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+// =========================================================================
+// 9. LAYERED SUNFLOWER FIELD WITH FULL HELIOTROPISM
+// =========================================================================
+function drawMeadow(dt) {
+  const d = state.daylight;
+  // Target lean toward the Sun (-1 left to +1 right)
+  const targetLean = clamp((state.sunX - 0.5) * 2.1, -1, 1);
+  state.fieldLean = lerp(state.fieldLean, targetLean, Math.min(1, dt * 3.5));
+
+  const horizonY = H * 0.44;
+  const fieldH = H - horizonY;
+
+  // Base deep foliage bed so zero gaps ever appear
+  ctx.fillStyle = d < 0.3 ? "#0c190f" : "#173317";
+  ctx.fillRect(0, horizonY + fieldH * 0.16, W, fieldH);
+
+  // LAYER 1: Real Photographed Distant Sunflower Field (images_4.png)
+  if (loadedImages.fieldHorizon) {
+    const img = loadedImages.fieldHorizon;
+    const drawH = fieldH * 1.06;
+    const drawW = Math.max(W + 90, drawH * (img.width / img.height));
+    const shiftX = (W - drawW) / 2 + state.fieldLean * 22;
+
+    ctx.save();
+    // Subtle perspective shear toward the sun so even the back horizon reacts
+    ctx.translate(W / 2, H);
+    ctx.transform(1, 0, state.fieldLean * 0.045, 1, 0, 0);
+    ctx.translate(-W / 2, -H);
+    ctx.drawImage(img, shiftX, horizonY - fieldH * 0.08, drawW, drawH);
+    ctx.restore();
+  }
+
+  // Soft horizon atmospheric haze blending sky into far sunflowers
+  const hazeGrad = ctx.createLinearGradient(0, horizonY - 10, 0, horizonY + fieldH * 0.32);
+  if (d >= 0.45) {
+    hazeGrad.addColorStop(0, "rgba(255, 200, 145, 0.38)");
+    hazeGrad.addColorStop(1, "rgba(255, 200, 145, 0)");
+  } else {
+    hazeGrad.addColorStop(0, "rgba(55, 42, 95, 0.48)");
+    hazeGrad.addColorStop(1, "rgba(55, 42, 95, 0)");
+  }
+  ctx.fillStyle = hazeGrad;
+  ctx.fillRect(0, horizonY - 10, W, fieldH * 0.34);
+
+  // LAYER 2: Midground Sunflower Strip Rows (images_3.png)
+  if (loadedImages.rowStrip) {
+    const strip = loadedImages.rowStrip;
+    const stripRows = [
+      { y: H * 0.65, h: H * 0.21, skewMult: 0.07, alpha: 0.92 },
+      { y: H * 0.75, h: H * 0.25, skewMult: 0.10, alpha: 0.96 },
+      { y: H * 0.86, h: H * 0.31, skewMult: 0.14, alpha: 0.99 }
+    ];
+    stripRows.forEach((row, rIdx) => {
+      const tileW = row.h * (strip.width / strip.height);
+      const wave = state.windActive ? Math.sin((0.5 - state.windWaveX) * 6) * state.windStrength * 0.08 : 0;
+      const sway = Math.sin(state.t * 1.1 + rIdx * 2) * 0.02 + wave;
+      const totalSkew = state.fieldLean * row.skewMult + sway;
+
+      ctx.save();
+      ctx.globalAlpha = row.alpha;
+      ctx.translate(0, row.y);
+      ctx.transform(1, 0, totalSkew, 1, 0, 0);
+      for (let x = -tileW; x < W + tileW; x += tileW * 0.94) {
+        ctx.drawImage(strip, x, -row.h, tileW, row.h);
+      }
+      ctx.restore();
+    });
+  }
+
+  // LAYER 3: Individual Interactive Heliotropic Sunflowers (images_2.png & download.png)
+  for (const sf of sunflowers) {
+    const img = sf.type === "angle"
+      ? (loadedImages.flowerAngle || loadedImages.flowerTall)
+      : (loadedImages.flowerTall || loadedImages.flowerAngle);
+    if (!img) continue;
+
+    // Direction from THIS sunflower to the sun
+    const dx = (state.sunX * W - sf.x) / (W * 0.55);
+    const dy = (state.sunY * H - sf.baseY) / H;
+    const localTargetLean = clamp(dx, -1.1, 1.1);
+    sf.currentLean = lerp(sf.currentLean, localTargetLean, Math.min(1, dt * (2.2 + sf.depth * 2.0)));
+
+    // Wind wave ripple passing left -> right
+    let windPush = 0;
+    if (state.windActive) {
+      const dist = (sf.x / W) - state.windWaveX;
+      const env = Math.exp(-dist * dist * 14);
+      windPush = env * state.windStrength * (0.28 + sf.depth * 0.14);
+    }
+
+    const breeze = Math.sin(state.t * (1.25 + sf.depth * 0.35) + sf.phase) * sf.swayAmp;
+    // Noticeable heliotropic bending + head turn toward sun
+    const bendAngle = sf.naturalTilt + sf.currentLean * (0.22 + sf.depth * 0.12) + breeze + windPush;
+    const drawH = H * 0.44 * sf.scale;
+    const drawW = drawH * (img.width / img.height);
+    // Perspective foreshortening when turning strongly left/right
+    const foreshortenX = 1 - Math.abs(sf.currentLean) * 0.14;
+    const pitchLift = clamp(-dy * 0.06, 0, 0.08);
+
+    ctx.save();
+    ctx.translate(sf.x, sf.baseY);
+    ctx.rotate(bendAngle);
+    // Subtle skew for 3D head tilt toward sun
+    ctx.transform(foreshortenX * sf.flip, 0, sf.currentLean * 0.12 * sf.flip, 1 + pitchLift, 0, 0);
+    ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+    ctx.restore();
+
+    // Save screen hit-center for Click-a-Flower
+    sf.headX = sf.x + Math.sin(bendAngle) * drawH * 0.78;
+    sf.headY = sf.baseY - Math.cos(bendAngle) * drawH * 0.78;
+    sf.headR = drawW * 0.36;
+  }
+
+  // LAYER 4: Foreground Corner Framing Clusters (images_1.png)
+  if (loadedImages.cornerCluster) {
+    const cImg = loadedImages.cornerCluster;
+    const cH = H * 0.56;
+    const cW = cH * (cImg.width / cImg.height);
+    const sway = Math.sin(state.t * 0.9) * 0.015 + state.fieldLean * 0.05;
+
+    // Right edge cluster
+    ctx.save();
+    ctx.translate(W + 12, H + 12);
+    ctx.rotate(sway);
+    ctx.drawImage(cImg, -cW * 0.85, -cH * 0.92, cW, cH);
+    ctx.restore();
+
+    // Mirrored Left edge cluster
+    ctx.save();
+    ctx.translate(-12, H + 12);
+    ctx.scale(-1, 1);
+    ctx.rotate(-sway);
+    ctx.drawImage(cImg, -cW * 0.85, -cH * 0.92, cW, cH);
+    ctx.restore();
+  }
+
+  // Day/Sunset/Night Lighting Tint Over Meadow (keeps blooms vibrant at night like Everbloom)
+  ctx.save();
+  if (d < 0.45) {
+    const nightAmt = clamp((0.45 - d) / 0.45, 0, 1);
+    ctx.fillStyle = `rgba(22, 16, 54, ${nightAmt * 0.46})`;
+    ctx.fillRect(0, horizonY - 20, W, fieldH + 40);
+  } else if (d < 0.75) {
+    const sunsetAmt = 1 - Math.abs(d - 0.58) / 0.22;
+    if (sunsetAmt > 0) {
+      ctx.fillStyle = `rgba(255, 118, 92, ${sunsetAmt * 0.16})`;
+      ctx.fillRect(0, horizonY - 20, W, fieldH + 40);
+    }
+  }
+  ctx.restore();
+}
+
+// =========================================================================
+// 10. UPDATE & DRAW BUTTERFLIES, FIREFLIES, HEARTS, PETALS
+// =========================================================================
+function updateAndDrawActors(dt) {
+  // Wind decay
+  if (state.windActive) {
+    state.windWaveX += dt * 0.65;
+    state.windStrength = Math.max(0, state.windStrength - dt * 0.32);
+    if (state.windWaveX > 1.45 || state.windStrength <= 0.01) {
+      state.windActive = false;
+    }
+  }
+
+  // Fireflies at dusk/night
+  const ffVis = clamp((0.50 - state.daylight) / 0.35, 0, 1);
+  if (ffVis > 0.01) {
+    ctx.save();
+    for (const f of fireflies) {
+      f.x += (f.vx + Math.sin(state.t * 1.4 + f.phase) * 14) * dt;
+      f.y += (f.vy + Math.cos(state.t * 1.1 + f.phase) * 10) * dt;
+      if (f.x < -10) f.x = W + 10;
+      if (f.x > W + 10) f.x = -10;
+      if (f.y < H * 0.44) f.vy = Math.abs(f.vy);
+      if (f.y > H - 10) f.vy = -Math.abs(f.vy);
+
+      const glow = 0.4 + 0.6 * Math.sin(state.t * 3.2 + f.phase);
+      ctx.globalAlpha = ffVis * glow;
+      const g = ctx.createRadialGradient(f.x, f.y, 0.5, f.x, f.y, f.r * 5);
+      g.addColorStop(0, "#fff8b8");
+      g.addColorStop(0.35, "rgba(255, 226, 105, 0.65)");
+      g.addColorStop(1, "rgba(255, 220, 80, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r * 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Butterflies (independent flight + perching on sunflower heads)
+  if (loadedImages.butterflies.length > 0) {
+    for (const b of butterflies) {
+      const sprite = loadedImages.butterflies[b.variant % loadedImages.butterflies.length];
+      b.perchTimer -= dt;
+
+      if (b.mode === "fly") {
+        b.vx += Math.cos(state.t * b.wanderFreq + b.wanderPhase) * 28 * dt;
+        b.vy += Math.sin(state.t * (b.wanderFreq * 1.3) + b.wanderPhase) * 24 * dt;
+        const speed = Math.hypot(b.vx, b.vy);
+        if (speed > 95) { b.vx = (b.vx / speed) * 95; b.vy = (b.vy / speed) * 95; }
+        if (speed < 28) { b.vx *= 1.04; }
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+
+        // Soft screen bounds
+        if (b.x < -40) b.x = W + 35;
+        if (b.x > W + 40) b.x = -35;
+        if (b.y < H * 0.16) b.vy += 40 * dt;
+        if (b.y > H * 0.88) b.vy -= 40 * dt;
+
+        if (b.perchTimer <= 0 && sunflowers.length > 0) {
+          const cand = sunflowers[Math.floor(Math.random() * sunflowers.length)];
+          if (cand && cand.headX && cand.headY > H * 0.5 && cand.headY < H * 0.92) {
+            b.perchTarget = cand;
+            b.mode = "seek";
+            b.perchTimer = 3.5;
+          } else {
+            b.perchTimer = 2.5;
+          }
+        }
+      } else if (b.mode === "seek" && b.perchTarget) {
+        const tx = b.perchTarget.headX;
+        const ty = b.perchTarget.headY - b.perchTarget.headR * 0.4;
+        const dx = tx - b.x;
+        const dy = ty - b.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 10) {
+          b.mode = "perch";
+          b.perchTimer = 2.2 + Math.random() * 3.2;
+        } else {
+          b.vx = lerp(b.vx, (dx / dist) * 78, dt * 4);
+          b.vy = lerp(b.vy, (dy / dist) * 78, dt * 4);
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+        }
+      } else if (b.mode === "perch" && b.perchTarget) {
+        b.x = lerp(b.x, b.perchTarget.headX, dt * 8);
+        b.y = lerp(b.y, b.perchTarget.headY - b.perchTarget.headR * 0.4, dt * 8);
+        if (b.perchTimer <= 0 || state.windActive) {
+          b.mode = "fly";
+          b.vx = (Math.random() < 0.5 ? -1 : 1) * (45 + Math.random() * 35);
+          b.vy = -35 - Math.random() * 30;
+          b.perchTimer = 4 + Math.random() * 5;
+        }
+      }
+
+      // Draw butterfly with realistic wing flap
+      const flapFreq = b.mode === "perch" ? 1.8 : b.flapSpeed;
+      const flap = Math.sin(state.t * flapFreq + b.flapPhase);
+      const wingScale = b.mode === "perch" ? 0.72 + 0.18 * flap : 0.36 + 0.64 * Math.abs(flap);
+      const img = sprite.img;
+      const aspect = img.width / img.height;
+      const drawW = b.size * (aspect >= 1 ? 1 : aspect);
+      const drawH = drawW / aspect;
+
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      if (sprite.sideView) {
+        const dir = b.vx >= 0 ? -1 : 1;
+        ctx.scale(dir, 1);
+        ctx.rotate(clamp(b.vy * 0.004, -0.35, 0.35));
+        ctx.scale(1, 0.78 + 0.22 * wingScale);
+      } else {
+        const angle = Math.atan2(b.vy, b.vx) + Math.PI / 2;
+        ctx.rotate(b.mode === "perch" ? 0.2 : angle * 0.35);
+        ctx.scale(wingScale, 1);
+      }
+      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+    }
+  }
+
+  // Drifting golden petals
+  for (let i = petals.length - 1; i >= 0; i--) {
+    const p = petals[i];
+    p.x += p.vx * dt;
+    p.y += (p.vy + Math.sin(state.t * 4 + i) * 28) * dt;
+    p.vy += 22 * dt;
+    p.rot += p.vrot * dt;
+    p.life -= dt * 0.35;
+    if (p.life <= 0 || p.x > W + 30) { petals.splice(i, 1); continue; }
+    ctx.save();
+    ctx.globalAlpha = p.life;
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.fillStyle = "#ffcb2b";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, p.size, p.size * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Flying Kiss Hearts
+  for (let i = hearts.length - 1; i >= 0; i--) {
+    const h = hearts[i];
+    h.x += (h.vx + Math.sin(state.t * 3.5 + h.wobble) * 32) * dt;
+    h.y += h.vy * dt;
+    h.vy -= 12 * dt; // buoyant float upward
+    h.vx *= 0.99;
+    h.rot += h.vrot * dt;
+    h.life -= h.decay * dt;
+    if (h.life <= 0) { hearts.splice(i, 1); continue; }
+
+    ctx.save();
+    ctx.globalAlpha = clamp(h.life * 1.25, 0, 1);
+    ctx.translate(h.x, h.y);
+    ctx.rotate(h.rot);
+    const s = h.size * (0.7 + 0.3 * (1 - h.life));
+    ctx.shadowColor = h.color;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = h.color;
+    ctx.beginPath();
+    ctx.moveTo(0, s * 0.35);
+    ctx.bezierCurveTo(-s * 0.9, -s * 0.35, -s * 0.55, -s * 1.05, 0, -s * 0.42);
+    ctx.bezierCurveTo(s * 0.55, -s * 1.05, s * 0.9, -s * 0.35, 0, s * 0.35);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// =========================================================================
+// 11. MAIN 60 FPS RENDER LOOP
+// =========================================================================
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  state.t += dt;
+
+  // Smooth interpolation
+  state.sunX = lerp(state.sunX, state.targetSunX, Math.min(1, dt * 5));
+  state.sunY = lerp(state.sunY, state.targetSunY, Math.min(1, dt * 5));
+  state.daylight = lerp(state.daylight, state.targetDaylight, Math.min(1, dt * 3.5));
+
+  // Sync clock label
+  const totalMins = Math.round(lerp(21 * 60 + 25, 16 * 60 + 15, state.daylight));
+  const hh = String(Math.floor(totalMins / 60)).padStart(2, "0");
+  const mm = String(totalMins % 60).padStart(2, "0");
+  document.getElementById("clockText").textContent = `${hh}:${mm}`;
+  document.getElementById("clockIcon").textContent = state.daylight > 0.42 ? "☀️" : "🌙";
+
+  drawSky(dt);
+  drawMeadow(dt);
+  updateAndDrawActors(dt);
+
+  requestAnimationFrame(loop);
+}
+
+// =========================================================================
+// 12. POINTER, CLICK-A-FLOWER, KEYBOARD & UI CONTROLS
+// =========================================================================
+const timeSlider = document.getElementById("timeSlider");
+timeSlider.addEventListener("input", () => {
+  const v = Number(timeSlider.value) / 1000;
+  state.targetDaylight = v;
+  state.targetSunY = lerp(0.68, 0.14, v);
+});
+
+canvas.addEventListener("pointerdown", (e) => {
+  state.dragging = true;
+  state.dragMoved = false;
+  state.downX = e.clientX;
+  state.downY = e.clientY;
+});
+
+window.addEventListener("pointermove", (e) => {
+  if (!state.dragging) return;
+  if (Math.hypot(e.clientX - state.downX, e.clientY - state.downY) > 6) {
+    state.dragMoved = true;
+  }
+  state.targetSunX = clamp(e.clientX / W, 0.05, 0.95);
+  state.targetSunY = clamp(e.clientY / H, 0.08, 0.72);
+  const d = clamp(1 - (state.targetSunY - 0.12) / 0.56, 0, 1);
+  state.targetDaylight = d;
+  timeSlider.value = Math.round(d * 1000);
+});
+
+window.addEventListener("pointerup", (e) => {
+  if (state.dragging && !state.dragMoved) {
+    // Check Click-a-Flower from foreground to background
+    for (let i = sunflowers.length - 1; i >= 0; i--) {
+      const sf = sunflowers[i];
+      if (sf.headX && Math.hypot(e.clientX - sf.headX, e.clientY - sf.headY) < Math.max(38, sf.headR)) {
+        openFlowerCard(sf);
+        break;
+      }
+    }
+  }
+  state.dragging = false;
+});
+
+function openFlowerCard(sf) {
+  const item = FLOWER_NOTES[sf.noteIdx % FLOWER_NOTES.length];
+  document.getElementById("cardTitle").textContent = item.title;
+  document.getElementById("cardNote").textContent = item.note;
+  document.getElementById("cardImg").src = sf.type === "angle" ? ASSETS.flowerAngle : ASSETS.flowerTall;
+  document.getElementById("flowerModal").classList.add("open");
+}
+
+document.getElementById("closeCard").onclick = () => document.getElementById("flowerModal").classList.remove("open");
+document.getElementById("flowerModal").onclick = (e) => {
+  if (e.target.id === "flowerModal") e.target.classList.remove("open");
+};
+
+// Dock buttons
+document.getElementById("btnKiss").onclick = () => triggerFlyingKiss();
+document.getElementById("btnWind").onclick = () => triggerWindWave();
+document.getElementById("btnNight").onclick = () => {
+  const toNight = state.targetDaylight > 0.25;
+  state.targetDaylight = toNight ? 0.08 : 0.78;
+  state.targetSunY = toNight ? 0.66 : 0.20;
+  timeSlider.value = Math.round(state.targetDaylight * 1000);
+  showToast(toNight ? "✊ Starry Midnight & Fireflies" : "☀️ Golden Hour Restored");
+};
+document.getElementById("btnButterflies").onclick = () => releaseButterflies(22);
+document.getElementById("btnSkyMsg").onclick = () => {
+  state.showSkyMsg = !state.showSkyMsg;
+  if (state.showSkyMsg && state.targetDaylight > 0.35) {
+    state.targetDaylight = 0.14;
+    timeSlider.value = 140;
+  }
+  document.getElementById("btnSkyMsg").classList.toggle("active", state.showSkyMsg);
+  showToast(state.showSkyMsg ? `🫶 "${SKY_MESSAGE}" in the stars` : "Sky message hidden");
+};
+
+// Edit Sky Text Modal
+document.getElementById("btnEditText").onclick = () => {
+  document.getElementById("skyInput").value = SKY_MESSAGE;
+  document.getElementById("textModal").classList.add("open");
+  document.getElementById("skyInput").focus();
+};
+document.getElementById("cancelText").onclick = () => document.getElementById("textModal").classList.remove("open");
+document.getElementById("saveText").onclick = () => {
+  const val = document.getElementById("skyInput").value.trim();
+  if (val) {
+    SKY_MESSAGE = val;
+    buildSkyMessagePoints(SKY_MESSAGE);
+    state.showSkyMsg = true;
+    state.targetDaylight = 0.14;
+    timeSlider.value = 140;
+    document.getElementById("btnSkyMsg").classList.add("active", true);
+  }
+  document.getElementById("textModal").classList.remove("open");
+};
+
+// Hide UI
+function toggleUI() { document.body.classList.toggle("ui-hidden"); }
+document.getElementById("btnHide").onclick = toggleUI;
+document.getElementById("unhideHint").onclick = toggleUI;
+
+window.addEventListener("keydown", (e) => {
+  if (document.getElementById("textModal").classList.contains("open")) return;
+  const k = e.key.toLowerCase();
+  if (k === "h") toggleUI();
+  if (k === "k") triggerFlyingKiss();
+  if (k === "w") triggerWindWave();
+  if (k === "b") releaseButterflies(22);
+  if (k === "n") document.getElementById("btnNight").click();
+  if (k === "m") document.getElementById("btnSkyMsg").click();
+});
+
+// Music player (auto-loads assets/song.mp3 or lets you pick any file)
+let audioEl = null;
+const btnMusic = document.getElementById("btnMusic");
+const musicInput = document.getElementById("musicInput");
+
+btnMusic.onclick = async () => {
+  if (!audioEl) {
+    audioEl = new Audio(ASSETS.defaultSong);
+    audioEl.loop = true;
+    try {
+      await audioEl.play();
+      btnMusic.classList.add("active");
+      btnMusic.textContent = "⏸️ Pause";
+      showToast("🎵 Playing assets/song.mp3");
+    } catch {
+      audioEl = null;
+      musicInput.click();
+    }
+  } else if (audioEl.paused) {
+    audioEl.play();
+    btnMusic.classList.add("active");
+    btnMusic.textContent = "⏸️ Pause";
+  } else {
+    audioEl.pause();
+    btnMusic.classList.remove("active");
+    btnMusic.textContent = "🎵 Music";
+  }
+};
+
+musicInput.onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (audioEl) audioEl.pause();
+  audioEl = new Audio(URL.createObjectURL(file));
+  audioEl.loop = true;
+  audioEl.play();
+  btnMusic.classList.add("active");
+  btnMusic.textContent = "⏸️ Pause";
+  showToast(`🎵 Playing ${file.name}`);
+};
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+// =========================================================================
+// 13. WEBCAM HAND GESTURES (MediaPipe Tasks Vision — Throttled 15 FPS)
+// =========================================================================
+let camActive = false;
+let handLandmarker = null;
+let lastVideoTime = -1;
+let lastInferMs = 0;
+const cooldowns = { kiss: 0, wind: 0, peace: 0, heart: 0 };
+let palmHistory = [];
+let kissArmedUntil = 0;
+
+document.getElementById("btnCam").onclick = async () => {
+  if (camActive) { stopCamera(); return; }
+  await startCamera();
+};
+
+async function startCamera() {
+  const btn = document.getElementById("btnCam");
+  const pip = document.getElementById("camPip");
+  const badge = document.getElementById("camBadge");
+  const video = document.getElementById("webcam");
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 320, height: 240, facingMode: "user" },
+      audio: false
+    });
+    video.srcObject = stream;
+    await video.play();
+    camActive = true;
+    pip.classList.add("visible");
+    btn.classList.add("active");
+    btn.textContent = "📷 Stop Cam";
+    badge.textContent = "Loading AI Hand Tracker...";
+
+    if (!handLandmarker) {
+      const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs");
+      const fileset = await vision.FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm"
+      );
+      handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+        baseOptions: {
+          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+          delegate: "GPU"
+        },
+        runningMode: "VIDEO",
+        numHands: 2
+      });
+    }
+    badge.textContent = "✋ Move palm to steer Sun";
+    detectHandsLoop();
+  } catch (err) {
+    badge.textContent = "Camera blocked or model offline";
+    showToast("Open with VS Code Live Server (http://127.0.0.1) for webcam");
+  }
+}
+
+function stopCamera() {
+  camActive = false;
+  const video = document.getElementById("webcam");
+  if (video.srcObject) {
+    video.srcObject.getTracks().forEach(t => t.stop());
+    video.srcObject = null;
+  }
+  document.getElementById("camPip").classList.remove("visible");
+  const btn = document.getElementById("btnCam");
+  btn.classList.remove("active");
+  btn.textContent = "📷 Camera";
+}
+
+function dist2D(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function detectHandsLoop() {
+  if (!camActive || !handLandmarker) return;
+  const video = document.getElementById("webcam");
+  const now = performance.now();
+
+  // Throttle inference to ~15 FPS so the sunflower scene stays locked at 60 FPS
+  if (video.readyState >= 2 && video.currentTime !== lastVideoTime && now - lastInferMs > 66) {
+    lastVideoTime = video.currentTime;
+    lastInferMs = now;
+    const res = handLandmarker.detectForVideo(video, now);
+    if (res && res.landmarks && res.landmarks.length > 0) {
+      interpretGestures(res.landmarks, now);
+    } else {
+      document.getElementById("camBadge").textContent = "Show hand to control";
+    }
+  }
+  requestAnimationFrame(detectHandsLoop);
+}
+
+function interpretGestures(hands, now) {
+  const badge = document.getElementById("camBadge");
+
+  // Two-Hand Heart 🫶
+  if (hands.length === 2) {
+    const h1 = hands[0], h2 = hands[1];
+    if (dist2D(h1[8], h2[8]) < 0.14 && dist2D(h1[4], h2[4]) < 0.14 && now > cooldowns.heart) {
+      cooldowns.heart = now + 2200;
+      state.showSkyMsg = true;
+      state.targetDaylight = 0.12;
+      timeSlider.value = 120;
+      document.getElementById("btnSkyMsg").classList.add("active");
+      badge.textContent = "🫶 Sky Message!";
+      showToast(`🫶 "${SKY_MESSAGE}"`);
+      return;
+    }
+  }
+
+  const lm = hands[0];
+  const wrist = lm[0];
+  const palmX = 1 - lm[9].x; // Mirrored to match screen
+  const palmY = lm[9].y;
+
+  // Finger extension checks
+  const indexUp  = dist2D(lm[8], wrist)  > dist2D(lm[6], wrist)  * 1.12;
+  const middleUp = dist2D(lm[12], wrist) > dist2D(lm[10], wrist) * 1.12;
+  const ringUp   = dist2D(lm[16], wrist) > dist2D(lm[14], wrist) * 1.12;
+  const pinkyUp  = dist2D(lm[20], wrist) > dist2D(lm[18], wrist) * 1.12;
+  const extendedCount = [indexUp, middleUp, ringUp, pinkyUp].filter(Boolean).length;
+
+  // Pinch / Finger Heart 🫰 (thumb tip close to index tip)
+  const pinchDist = dist2D(lm[4], lm[8]);
+
+  // 1. Flying Kiss 😘: fingertips clustered near upper-center mouth zone, then opening outward
+  const fingertipsCluster = dist2D(lm[8], lm[12]) < 0.09 && dist2D(lm[4], lm[8]) < 0.12;
+  if (fingertipsCluster && palmX > 0.30 && palmX < 0.70 && palmY > 0.25 && palmY < 0.68) {
+    kissArmedUntil = now + 1100;
+    badge.textContent = "😘 Blow kiss outward...";
+    return;
+  }
+  if (now < kissArmedUntil && extendedCount >= 4 && now > cooldowns.kiss) {
+    kissArmedUntil = 0;
+    cooldowns.kiss = now + 1800;
+    triggerFlyingKiss(palmX * W, palmY * H);
+    badge.textContent = "😘 Flying Kiss!";
+    return;
+  }
+
+  // 2. Closed Fist ✊ -> Starry Night
+  if (extendedCount === 0) {
+    state.targetDaylight = 0.08;
+    state.targetSunY = 0.66;
+    timeSlider.value = 80;
+    badge.textContent = "✊ Starry Night";
+    return;
+  }
+
+  // 3. Peace Sign ✌️ -> Release Butterflies
+  if (indexUp && middleUp && !ringUp && !pinkyUp) {
+    if (now > cooldowns.peace) {
+      cooldowns.peace = now + 2200;
+      releaseButterflies(22);
+    }
+    badge.textContent = "✌️ Butterflies!";
+    return;
+  }
+
+  // 4. Finger Heart / Pinch 🫰 -> Starry Sky Text
+  if (pinchDist < 0.055 && !ringUp && !pinkyUp) {
+    if (now > cooldowns.heart) {
+      cooldowns.heart = now + 2200;
+      state.showSkyMsg = !state.showSkyMsg;
+      if (state.showSkyMsg) {
+        state.targetDaylight = 0.12;
+        timeSlider.value = 120;
+      }
+      document.getElementById("btnSkyMsg").classList.toggle("active", state.showSkyMsg);
+      showToast(state.showSkyMsg ? `🫰 "${SKY_MESSAGE}"` : "Sky message hidden");
+    }
+    badge.textContent = "🫰 Sky Message";
+    return;
+  }
+
+  // 5. Open Palm ✋ -> Move Sun + Detect Wave 👋
+  if (extendedCount >= 3) {
+    state.targetSunX = clamp(palmX, 0.06, 0.94);
+    state.targetSunY = clamp(palmY, 0.08, 0.72);
+    const d = clamp(1 - (palmY - 0.12) / 0.56, 0, 1);
+    state.targetDaylight = d;
+    timeSlider.value = Math.round(d * 1000);
+
+    // Track horizontal swings for Wave 👋
+    palmHistory.push({ x: palmX, t: now });
+    palmHistory = palmHistory.filter(p => now - p.t < 550);
+    if (palmHistory.length >= 4 && now > cooldowns.wind) {
+      let minX = 1, maxX = 0;
+      for (const p of palmHistory) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+      }
+      if (maxX - minX > 0.28) {
+        cooldowns.wind = now + 2000;
+        palmHistory = [];
+        triggerWindWave();
+        badge.textContent = "👋 Wind Wave!";
+        return;
+      }
+    }
+    badge.textContent = "✋ Steering Sun";
+  }
+}
+
+// Start
+window.addEventListener("resize", resize);
+resize();
+initAssets();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
